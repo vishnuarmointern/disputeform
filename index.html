@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Armodilo FedEx Dispute Form Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f2f3f1; --surface:#ffffff; --ink:#1d2124; --muted:#5f6569; --steel:#a4abaf; --line:#d7dbdc;
+  --signal:#cf1f1f; --signal-ink:#ffffff; --ok:#2f6b4f; --warnbg:#fbeeee;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#16191b; --surface:#202427; --ink:#e8ebec; --muted:#a3aaae; --steel:#5d6569; --line:#343a3e;
+    --signal:#ff5a52; --signal-ink:#1a0505; --ok:#7cc6a0; --warnbg:#3a2222; color-scheme: dark;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Archivo",Arial,Helvetica,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:28px}
+header img{height:34px;width:auto;background:#fff;padding:6px 10px;border-radius:4px}
+header h1{font-size:1.5rem;font-weight:700;letter-spacing:-.01em;margin:0}
+header p{margin:2px 0 0;color:var(--muted);font-size:.95rem}
+.ver{font-size:.78rem!important}
+.grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:20px}
+.step{display:flex;gap:12px;align-items:baseline;margin:0 0 10px;font-weight:600;font-size:1.02rem}
+.step span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--surface);font-size:.8rem;flex:none}
+section+section{margin-top:24px}
+.drop{display:block;position:relative;border:2px dashed var(--steel);border-radius:6px;padding:24px 16px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--signal);background:color-mix(in srgb,var(--signal) 6%,transparent)}
+.drop:focus-within{outline:3px solid color-mix(in srgb,var(--signal) 45%,transparent);outline-offset:2px}
+.drop strong{display:block;font-size:1.05rem}
+.drop small{color:var(--muted)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.file{margin-top:10px;font-size:.9rem;color:var(--muted);word-break:break-all}
+label{display:block;font-size:.86rem;font-weight:500;margin:10px 0 4px}
+input[type=text],input[type=email],textarea{width:100%;padding:8px 10px;border:1px solid var(--steel);border-radius:4px;background:var(--surface);color:var(--ink);font:inherit;font-size:.95rem}
+textarea{resize:vertical;line-height:1.4}
+input:focus,textarea:focus{outline:3px solid color-mix(in srgb,var(--signal) 40%,transparent);outline-offset:1px;border-color:var(--signal)}
+input:disabled,textarea:disabled{opacity:.55}
+.hint{font-size:.8rem;color:var(--muted);margin:3px 0 0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+details.box{border:1px solid var(--line);border-radius:5px;padding:8px 12px;margin-top:12px}
+details.box summary{cursor:pointer;font-weight:600;font-size:.94rem}
+details.box[open]{padding-bottom:14px}
+fieldset{border:0;padding:0;margin:12px 0 0}
+legend{font-size:.86rem;font-weight:600;padding:0;margin-bottom:4px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+.checks label,.radios label{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px 0;font-size:.88rem;line-height:1.3}
+.radios{display:flex;flex-wrap:wrap;gap:4px 16px}
+input[type=checkbox],input[type=radio]{accent-color:var(--signal);width:16px;height:16px;margin:1px 0 0;flex:none}
+button{font:inherit;font-weight:600;border:0;border-radius:4px;padding:12px 16px;width:100%;background:var(--signal);color:var(--signal-ink);cursor:pointer}
+button:disabled{background:var(--line);color:var(--muted);cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.outline{margin-top:10px;background:var(--surface);color:var(--signal);border:2px solid var(--signal)}
+button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-size:.82rem;font-weight:600;text-decoration:underline}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.status{font-size:.9rem;margin-top:10px;min-height:1.4em}
+.status.ok{color:var(--ok)} .status.err{color:var(--signal)}
+.warn{background:var(--warnbg);border-left:3px solid var(--signal);padding:10px 12px;border-radius:3px;font-size:.86rem;margin-top:14px}
+.warn ul{margin:4px 0 0;padding-left:18px}
+.facts{font-size:.84rem;color:var(--muted);margin:10px 0 0;padding:8px 10px;border:1px dashed var(--line);border-radius:4px}
+.facts b{color:var(--ink);font-weight:600}
+.send{font-size:.85rem;color:var(--muted);margin-top:12px;line-height:1.5}
+.send a{color:var(--signal)}
+.previewlabel{font-size:.88rem;color:var(--muted);margin:0 0 10px}
+.stage{position:sticky;top:12px}
+.sheet{background:#fff;box-shadow:0 1px 0 #c9cdcf,0 8px 24px -14px rgba(0,0,0,.35);margin:0 auto;max-width:760px}
+.sheet canvas{display:block;width:100%;height:auto}
+.spacer{height:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img id="hdrLogo" alt="Armodilo Display Solutions">
+    <div>
+      <h1>FedEx dispute form builder</h1>
+      <p>Fill in FedEx Ground's Clearance Charges Dispute Notification Form from a FedEx commercial invoice.</p>
+      <p class="ver hint">Version 2026-12-16a</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <section>
+        <p class="step"><span>1</span>Upload the commercial invoice (.txt or PDF)</p>
+        <label class="drop" id="drop" for="file">
+          <strong>Drop the FedEx commercial invoice here</strong>
+          <small>.txt or PDF, or click to choose a file</small>
+          <input type="file" id="file" accept=".txt,text/plain,.pdf,application/pdf">
+        </label>
+        <div class="file" id="fileName"></div>
+        <div class="status" id="upStatus" role="status" aria-live="polite"></div>
+        <div class="row" style="margin-top:8px"><span class="hint">No invoice to hand?</span><button type="button" class="linkbtn" id="startBlank">Start a blank form</button></div>
+      </section>
+
+      <section id="editor" hidden>
+        <p class="step"><span>2</span>Check and edit the form</p>
+        <div id="facts"></div>
+
+        <details class="box" open>
+          <summary>Billing information</summary>
+          <label for="b_company">Company name</label><input type="text" id="b_company" data-b="company">
+          <p class="hint">The importer from the invoice: the company FedEx billed the duty to.</p>
+          <div class="fields">
+            <div><label for="b_account">FedEx Account #</label><input type="text" id="b_account" data-b="account" inputmode="numeric"></div>
+            <div><label for="b_invoice">FedEx Invoice #</label><input type="text" id="b_invoice" data-b="invoice"></div>
+            <div><label for="b_tracking">Tracking ID #</label><input type="text" id="b_tracking" data-b="tracking" inputmode="numeric"></div>
+            <div><label for="b_shipment">Shipment Number</label><input type="text" id="b_shipment" data-b="shipment"></div>
+            <div><label for="b_ship_date">Ship Date</label><input type="text" id="b_ship_date" data-b="ship_date"></div>
+            <div><label for="b_entry">Entry #</label><input type="text" id="b_entry" data-b="entry"></div>
+          </div>
+          <p class="hint">FedEx Invoice # and Entry # are on the FedEx duty/tax bill, not the commercial invoice.</p>
+        </details>
+
+        <details class="box">
+          <summary>Contact information (who is disputing)</summary>
+          <label for="c_name">Name</label><input type="text" id="c_name" data-c="name" autocomplete="name">
+          <label for="c_company">Company name</label><input type="text" id="c_company" data-c="company" autocomplete="organization">
+          <label for="c_street">Street address</label><input type="text" id="c_street" data-c="street" autocomplete="street-address">
+          <label for="c_city">City, state, ZIP</label><input type="text" id="c_city" data-c="city">
+          <div class="fields">
+            <div><label for="c_phone">Phone #</label><input type="text" id="c_phone" data-c="phone" autocomplete="tel"></div>
+            <div><label for="c_email">Fax # or e-mail</label><input type="text" id="c_email" data-c="email"></div>
+          </div>
+          <label for="c_extra">Extra line</label><input type="text" id="c_extra" data-c="extra" placeholder="Optional">
+          <p class="hint">Starts from the shipper on the invoice. A long e-mail moves to the extra line if it's free.</p>
+          <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:12px"><input type="checkbox" id="remember" checked> Remember my contact details and FedEx Account # on this computer</label>
+        </details>
+
+        <fieldset>
+          <legend>Your relationship to the shipment</legend>
+          <div class="radios" id="rel">
+            <label><input type="radio" name="rel" value="shipper"> Shipper</label>
+            <label><input type="radio" name="rel" value="consignee"> Consignee (recipient)</label>
+            <label><input type="radio" name="rel" value="third"> Third party</label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Reason for dispute (tick all that apply)</legend>
+          <div class="checks" id="reasons"></div>
+          <div id="otherBox" hidden><label for="other">Other: describe</label><input type="text" id="other"></div>
+        </fieldset>
+
+        <details class="box" open>
+          <summary>Explanation of dispute</summary>
+          <label for="products">Products being disputed</label><input type="text" id="products">
+          <div class="fields">
+            <div><label for="disputed_hs">HS code FedEx used</label><input type="text" id="disputed_hs"></div>
+            <div><label for="correct_hs">HS code it should be</label><input type="text" id="correct_hs"></div>
+          </div>
+          <label for="why">Why the correct code applies</label><textarea id="why" rows="2"></textarea>
+          <div class="row"><label for="wrong">What is wrong with the entry?</label><button type="button" class="linkbtn" data-reset="wrong" hidden>Rebuild from the fields above</button></div>
+          <textarea id="wrong" rows="2"></textarea>
+          <div class="row"><label for="should">What information should the entry reflect?</label><button type="button" class="linkbtn" data-reset="should" hidden>Rebuild from the fields above</button></div>
+          <textarea id="should" rows="3"></textarea>
+          <p class="hint">These two follow the fields above until you type in them.</p>
+        </details>
+
+        <fieldset>
+          <legend>Signature</legend>
+          <div class="fields">
+            <div><label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:30px"><input type="checkbox" id="sign" checked> Add the shipping signature</label></div>
+            <div><label for="date">Date</label><input type="text" id="date"></div>
+          </div>
+        </fieldset>
+        <div id="warn"></div>
+      </section>
+
+      <section id="dlBox" hidden>
+        <p class="step"><span>3</span>Download</p>
+        <button id="dl">Download the dispute form (.pdf)</button>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+        <p class="send">Send it to FedEx by e-mail to <a href="mailto:dutytaxdisputes@fedex.com">dutytaxdisputes@fedex.com</a>, by fax to 1-800-901-2285, or call 1-800-622-1147 (menu 5, then 1). One form per Air Waybill Number.</p>
+      </section>
+    </div>
+
+    <div class="stage">
+      <p class="previewlabel" id="previewLabel">Preview</p>
+      <div class="sheet" id="sheet"><canvas id="canvas" aria-label="Preview of the filled dispute form"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="assets.js?v=2026-12-16a"></script>
+<script src="ci-core.js?v=2026-12-16a"></script>
+<script src="dispute-core.js?v=2026-12-16a"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const D = window.ArmodiloDispute, CI = window.ArmodiloCI;
+  const TEMPLATE_URL = 'fedex-ground-dispute-form.pdf';
+  const KEY = 'armodilo-dispute-defaults-v1';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  $('hdrLogo').src = 'data:image/png;base64,' + window.LOGO_B64;
+
+  let form = null, srcName = '', template = null;
+  const templateReady = fetch(TEMPLATE_URL, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    .then(b => { template = new Uint8Array(b); }).catch(e => setStatus('Couldn’t load the FedEx form (' + e.message + '). Reload the page.', 'err'));
+
+  const loadSaved = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
+  function save() {
+    if (!form || !$('remember').checked) return;
+    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, form.contact, { account: form.billing.account }))); } catch (e) {}
+  }
+  $('remember').addEventListener('change', () => { if ($('remember').checked) save(); else try { localStorage.removeItem(KEY); } catch (e) {} });
+
+  // ---- reason checkboxes, two columns like the form ----
+  $('reasons').innerHTML = D.REASONS.map(([k, label]) => `<label><input type="checkbox" value="${k}"> ${label}</label>`).join('');
+
+  // ---- upload ----
+  const drop = $('drop'), input = $('file');
+  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', ev => { const f = ev.dataTransfer.files[0]; if (f) handle(f); });
+  input.addEventListener('change', () => { if (input.files[0]) handle(input.files[0]); input.value = ''; });
+  $('startBlank').addEventListener('click', () => { srcName = ''; $('fileName').textContent = 'Blank form'; load(D.blank(loadSaved())); setStatus('Blank form ready. Fill in the fields, then download.', 'ok'); });
+
+  async function handle(file) {
+    srcName = file.name; $('fileName').textContent = file.name;
+    setStatus('Reading the invoice…');
+    try {
+      const isTxt = /\.txt$/i.test(file.name) || file.type === 'text/plain';
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const lines = isTxt ? CI.extractTextLines(new TextDecoder('utf-8').decode(buf)) : await CI.extractLines(pdfjsLib, buf);
+      const parsed = CI.parse(lines);
+      load(D.fromInvoice(parsed, lines, file.name, CI, loadSaved()));
+      setStatus('Invoice read. Check the form, then download.', 'ok');
+    } catch (e) {
+      setStatus(e.message || 'Could not read that file.', 'err');
+    }
+  }
+
+  // ---- put a form's values into the inputs ----
+  function load(f) {
+    form = f;
+    document.querySelectorAll('[data-c]').forEach(i => { i.value = f.contact[i.dataset.c] || ''; });
+    document.querySelectorAll('[data-b]').forEach(i => { i.value = f.billing[i.dataset.b] || ''; });
+    document.querySelectorAll('#rel input').forEach(r => { r.checked = r.value === f.relationship; });
+    document.querySelectorAll('#reasons input').forEach(c => { c.checked = f.reasons.includes(c.value); });
+    ['products', 'disputed_hs', 'correct_hs', 'why', 'other', 'date'].forEach(k => { $(k).value = f[k] || ''; });
+    $('sign').checked = f.sign;
+    $('editor').hidden = $('dlBox').hidden = false;
+    $('otherBox').hidden = !f.reasons.includes('other');
+    syncExplanation();
+    showFacts(); update();
+  }
+  function showFacts() {
+    const f = form, bits = [];
+    if (f.items.length) bits.push(`<b>Invoice lines:</b> ${f.items.map(it => esc(`${it.part} (${it.desc}) ×${parseFloat(it.qty) || it.qty}, HS ${it.hs || 'none'}`)).join('; ')}`);
+    if (f.all_tracking.length) bits.push(`<b>Tracking:</b> ${esc(f.all_tracking.join(', '))}`);
+    $('facts').innerHTML = bits.length ? `<p class="facts">${bits.join('<br>')}</p>` : '';
+  }
+
+  // ---- edits ----
+  document.querySelectorAll('[data-c]').forEach(i => i.addEventListener('input', () => { form.contact[i.dataset.c] = i.value; save(); update(); }));
+  document.querySelectorAll('[data-b]').forEach(i => i.addEventListener('input', () => { form.billing[i.dataset.b] = i.value; if (i.dataset.b === 'account') save(); update(); }));
+  document.querySelectorAll('#rel input').forEach(r => r.addEventListener('change', () => { form.relationship = r.value; update(); }));
+  $('reasons').addEventListener('change', () => {
+    form.reasons = [...document.querySelectorAll('#reasons input:checked')].map(c => c.value);
+    $('otherBox').hidden = !form.reasons.includes('other'); update();
+  });
+  ['products', 'disputed_hs', 'correct_hs', 'why'].forEach(k => $(k).addEventListener('input', () => { form[k] = $(k).value; syncExplanation(); update(); }));
+  ['other', 'date'].forEach(k => $(k).addEventListener('input', () => { form[k] = $(k).value; update(); }));
+  $('sign').addEventListener('change', () => { form.sign = $('sign').checked; update(); });
+  ['wrong', 'should'].forEach(k => $(k).addEventListener('input', () => {
+    form[k] = $(k).value; form[k + '_edited'] = true;
+    document.querySelector(`[data-reset="${k}"]`).hidden = false; update();
+  }));
+  document.querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', () => {
+    form[b.dataset.reset + '_edited'] = false; b.hidden = true; syncExplanation(); update();
+  }));
+  // the two sentences follow the structured fields until someone types in them
+  function syncExplanation() {
+    const ex = D.explain(form);
+    ['wrong', 'should'].forEach(k => {
+      if (!form[k + '_edited']) { form[k] = ex[k]; $(k).value = ex[k]; }
+      document.querySelector(`[data-reset="${k}"]`).hidden = !form[k + '_edited'];
+    });
+  }
+
+  // ---- preview: the real output PDF, drawn by pdf.js ----
+  let timer = null, busy = false, again = false, lastOverflow = [];
+  function update() { showWarnings(); clearTimeout(timer); timer = setTimeout(render, 200); }
+  async function render() {
+    if (!form) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    try {
+      await templateReady; if (!template) return;
+      const out = await D.fillPdf(PDFLib, template.slice(), form, window.SIG_B64);
+      lastOverflow = out.overflow; showWarnings();
+      const doc = await pdfjsLib.getDocument({ data: out.bytes, isEvalSupported: false }).promise;
+      const page = await doc.getPage(1), c = $('canvas');
+      const scale = (c.parentElement.clientWidth / 612) * (window.devicePixelRatio || 1);
+      const vp = page.getViewport({ scale });
+      const off = document.createElement('canvas'); off.width = vp.width; off.height = vp.height;
+      await page.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
+      c.width = vp.width; c.height = vp.height; c.getContext('2d').drawImage(off, 0, 0);
+      $('previewLabel').textContent = 'Preview: this is exactly what downloads.';
+      doc.destroy();
+    } catch (e) { setStatus('Preview failed: ' + (e.message || e), 'err'); }
+    finally { busy = false; if (again) { again = false; render(); } }
+  }
+  window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(render, 250); });
+
+  function showWarnings() {
+    if (!form) return;
+    const w = D.warnings(form);
+    lastOverflow.forEach(n => w.push(`${n} is too long for its space on the form and is printed very small. Shorten it if you can.`));
+    $('warn').innerHTML = w.length ? '<div class="warn"><strong>Worth checking</strong><ul>' + w.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '';
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // messages go under the upload box until the form is showing, then next to the download button
+  function setStatus(msg, cls) {
+    const s = $('dlBox').hidden ? $('upStatus') : $('status');
+    $('upStatus').textContent = ''; s.textContent = msg; s.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  // ---- download: Claude's download prompt when running on claude.ai, a normal browser download elsewhere ----
+  async function saveBlob(blob, filename) {
+    const downloads = window.claude ? await window.claude.use('downloads') : null;
+    if (downloads) { await downloads.save({ filename, data: blob }); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  $('dl').addEventListener('click', async () => {
+    if (!form) return;
+    $('dl').disabled = true; setStatus('Building the PDF…');
+    try {
+      await templateReady; if (!template) throw new Error('The FedEx form did not load. Reload the page.');
+      const out = await D.fillPdf(PDFLib, template.slice(), form, window.SIG_B64);
+      const company = (form.billing.company || 'Customer').replace(/[\\/:*?"<>|]/g, '').trim();
+      const filename = `${(form.billing.tracking || 'Dispute').trim()} - ${company} FedEx Dispute.pdf`;
+      await saveBlob(new Blob([out.bytes], { type: 'application/pdf' }), filename);
+      setStatus('Saved ' + filename + '.', 'ok');
+    } catch (e) {
+      const code = e && e.code;
+      setStatus(code === 'declined' ? 'Download cancelled.' : (code ? 'Download is not available here (' + code + ').' : (e.message || 'Something went wrong.')), code === 'declined' ? '' : 'err');
+    } finally { $('dl').disabled = false; }
+  });
+})();
+</script>
+</body>
+</html>
