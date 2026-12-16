@@ -6,10 +6,8 @@
 (function (root) {
   // ---------- defaults (change these to change what a new form starts with) ----------
   const DEFAULTS = {
-    relationship: 'shipper',
-    reasons: ['classification'],
-    // contact details when there's no invoice to read them from (a blank form)
-    contact: { company: 'Armodilo Display Solutions', street: '350 Shirley Ave, Unit 5', city: 'Kitchener, ON N2B 2E1', phone: '(519) 206-5000', email: 'shipping@armodilo.com' }
+    relationship: 'consignee',   // the contact is the recipient
+    reasons: ['classification']
   };
   // the HS codes in the form's fixed explanation (used only for the warnings)
   const DISPUTED_HS = ['9403.20.0050', '9403.70.8020'], CORRECT_HS = ['8473.30.5100'];
@@ -53,47 +51,61 @@
     });
     return out;
   }
-  // same address reading as ci-core.js (which doesn't export it)
-  function parseAddress(lines) {
-    lines = lines.filter(Boolean);
-    let id = '';
-    if (lines.length && lines[lines.length - 1].startsWith('ID/EIN:')) id = lines.pop().slice(7).trim();
-    let state = '', zip = '', country = '', phone = '';
-    const m = lines.length ? lines[lines.length - 1].match(/^([A-Z]{2})\s+(\S+)\s+([A-Z]{2})\s*(.*)$/) : null;
-    if (m) { state = m[1]; zip = /^\d{9}$/.test(m[2]) ? m[2].slice(0, 5) + '-' + m[2].slice(5) : m[2]; country = m[3]; phone = m[4].trim(); lines.pop(); }
-    const city = lines.length ? lines.pop() : '';
-    return { name: lines[0] || '', company: lines[1] || '', street: lines.slice(2), city, state, zip, country, phone, id };
-  }
-  // the shipper is the left column of the "Shipper:" block (ci-core.js only keeps the consignee on the right)
-  function shipperFrom(lines) {
-    const s = lines.findIndex(l => /^Shipper:/.test(l.text));
+  /* The right-hand column of the block that starts with `startRe` ("Broker:" -> the Importer,
+     "Shipper:" -> the Consignee), read into contact fields. Handles both layouts:
+       FedEx .txt/PDF:  name / company / street / CITY / "AL 35216 US (205) 822-1670" / "ID/EIN: ..."
+       Armodilo PDF:    name / company / street / "Paris, 75005 FR" / "+33 ..." and a centred
+                        "ID/EIN: n/a  someone@example.com  +33 ..." line under the block. */
+  function partyFrom(lines, startRe) {
+    const s = lines.findIndex(l => startRe.test(l.text));
     if (s < 0) return null;
     let e = s + 1; while (e < lines.length && !isRule(lines[e])) e++;
-    const left = lines.slice(s + 1, e).map(l => l.words.filter(w => w.x < 260).map(w => w.text).join(' ').trim());
-    return parseAddress(left);
+    const rows = [];
+    let idLine = '';
+    lines.slice(s + 1, e).forEach(l => {
+      const right = l.words.filter(w => w.x >= 260).map(w => w.text).join(' ').trim();
+      if (/^ID\/EIN:/i.test(right)) idLine = right;                                          // in the right column
+      else if (/^ID\/EIN:/i.test(l.text) && l.words[0].x > 150) idLine = l.text;               // centred under the block
+      else if (right) rows.push(right);
+    });
+    let email = '', phone = '', id = '';
+    if (idLine) {
+      let t = idLine.replace(/^ID\/EIN:\s*/i, '');
+      const em = t.match(/[^\s@]+@[^\s@]+\.[^\s@]+/); if (em) { email = em[0]; t = t.replace(em[0], ' '); }
+      const ph = t.match(/\+?\(?\d[\d\s().-]{6,}\d/); if (ph) { phone = ph[0].trim(); t = t.replace(ph[0], ' '); }
+      id = t.trim();
+    }
+    let cityState = '';
+    const last = rows[rows.length - 1] || '';
+    const us = last.match(/^([A-Z]{2})\s+(\S+)\s+([A-Z]{2})\s*(.*)$/);                       // "AL 35216 US (205) 822-1670"
+    if (us && rows.length > 1) {
+      rows.pop();
+      const zip = /^\d{9}$/.test(us[2]) ? us[2].slice(0, 5) + '-' + us[2].slice(5) : us[2];
+      cityState = `${rows.pop()}, ${us[1]} ${zip}`;
+      if (us[3] !== 'US') cityState += ' ' + us[3];
+      phone = phone || us[4].trim();
+    } else {
+      if (/^\+?\(?\d[\d\s().-]{6,}\d$/.test(last)) { const p = rows.pop(); phone = phone || p; }   // a phone line on its own
+      cityState = rows.length > 1 ? rows.pop() : '';
+    }
+    if (!rows.length && !cityState) return null;
+    return { name: rows[0] || '', company: rows[1] || '', street: rows.slice(2).join(', '), city: cityState, phone, email, id };
   }
-  // Canadian postal code "N2B2E1" -> "N2B 2E1"
-  const postal = z => /^[A-Z]\d[A-Z]\d[A-Z]\d$/i.test(z || '') ? z.slice(0, 3) + ' ' + z.slice(3) : (z || '');
-  const title = s => String(s || '').toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase());
-  const cityLine = a => [title(a.city), [a.state, postal(a.zip)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
-  /* Values for every field on the form, from the parsed invoice. `saved` = the person's remembered
-     contact details (name, company, ..., account). Anything unknown is left blank. */
-  function fromInvoice(d, lines, fileName, CI, saved = {}) {
-    const sh = lines && shipperFrom(lines);
-    const contact = sh && (sh.company || sh.street.length) ? {
-      name: '', company: title(sh.company), street: (sh.street || []).filter(Boolean).map(title).join(', '),
-      city: cityLine(sh), phone: sh.phone || '', email: /@/.test(sh.name || '') ? String(sh.name).toLowerCase() : '', extra: ''
-    } : Object.assign({ name: '', extra: '' }, DEFAULTS.contact);
-    // remembered details win over what the invoice says
-    ['name', 'company', 'street', 'city', 'phone', 'email', 'extra'].forEach(k => { if (saved[k]) contact[k] = saved[k]; });
+  /* Values for every field on the form, from the parsed invoice. Anything unknown is left blank.
+     Contact information is the recipient: the Importer on the invoice, or the Consignee if there's no importer. */
+  function fromInvoice(d, lines, fileName, CI) {
+    const imp = lines && partyFrom(lines, /^Broker:/), con = lines && partyFrom(lines, /^Shipper:/);
+    const p = imp || con || {};
+    const contact = { name: p.name || '', company: p.company || '', street: p.street || '', city: p.city || '',
+      phone: p.phone || (con && con.phone) || '', email: p.email || '', extra: '' };
     const fromName = CI.aciFromName(fileName);
     const items = (d.items || []).filter(it => it.part || it.desc);
     return {
       contact,
       billing: {
-        company: (d.importer && d.importer.company) || (d.consignee && d.consignee.company) || '',
-        account: saved.account || '', invoice: '', shipment: '',
+        company: contact.company || (d.importer && d.importer.company) || (d.consignee && d.consignee.company) || '',
+        account: '', invoice: '', shipment: '',
         tracking: (d.tracking && d.tracking[0]) || d.awb || fromName || '',
         ship_date: d.export_date || '', entry: ''
       },
@@ -103,8 +115,8 @@
       sign: true, date: today()
     };
   }
-  function blank(saved = {}) {
-    return fromInvoice({ items: [] }, null, '', { aciFromName: () => '' }, saved);
+  function blank() {
+    return fromInvoice({ items: [] }, null, '', { aciFromName: () => '' });
   }
   function today() { const t = new Date(); return `${t.getMonth() + 1}/${t.getDate()}/${t.getFullYear()}`; }
 
@@ -171,7 +183,7 @@
       const x = LEFT + font.widthOfTextAtSize(label, SIZE) + (label ? 1 : 0);
       // a long e-mail address that would print small after its label goes on the spare line below, if it's free
       if (k === 'email' && !extraUsed) {
-        if (field(f.contact[k], x, y, CONTACT_END, 8.5)) return;                      // fits at a readable size
+        if (field(f.contact[k], x, y, CONTACT_END, 9.5)) return;                      // fits at nearly full size
         if (field(f.contact[k], LEFT, 569.4, CONTACT_END)) { extraUsed = true; return; }
       }
       if (!field(f.contact[k], x, y, CONTACT_END)) squeeze(f.contact[k], x, y, CONTACT_END, 'Contact ' + (label || 'extra line'));

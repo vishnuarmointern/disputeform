@@ -11,8 +11,9 @@ invoice, the same way the Commercial Invoice Builder works.
 
 | Form field | From the invoice |
 | --- | --- |
-| Contact information | The shipper (Armodilo) |
-| Billing company name | The importer (or consignee) |
+| Contact information | The recipient: the importer (or the consignee if there's no importer) |
+| Billing company name | The importer's company (or consignee's) |
+| Relationship | Consignee (recipient) is ticked |
 | Tracking ID # | Tracking number (or Air Waybill Nbr / the number in the file name) |
 | Ship Date | Export date |
 
@@ -26,15 +27,12 @@ FedEx Account #, FedEx Invoice #, Entry # and Shipment Number aren't on the comm
 type them from the FedEx duty/tax bill. The page warns when they are empty, and when the invoice
 itself declares the HS code being disputed.
 
-Your name, contact details and FedEx Account # can be remembered in this browser (tick box under
-Contact information).
-
 ## Files
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The page |
-| `dispute-core.js` | Maps invoice values to the form and writes them onto the FedEx PDF. Starting choices (relationship, reasons, blank-form contact) are in `DEFAULTS` at the top. |
+| `dispute-core.js` | Maps invoice values to the form and writes them onto the FedEx PDF. Starting choices (relationship, reasons) are in `DEFAULTS` at the top. |
 | `ci-core.js` | Invoice reader, the same file as in the Commercial Invoice Builder |
 | `assets.js` | Logo and signature images, the same file as in the Commercial Invoice Builder |
 | `fedex-ground-dispute-form.pdf` | FedEx's blank form that the values are written onto |

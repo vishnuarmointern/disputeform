@@ -85,7 +85,7 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
     <div>
       <h1>FedEx dispute form builder</h1>
       <p>Fill in FedEx Ground's Clearance Charges Dispute Notification Form from a FedEx commercial invoice.</p>
-      <p class="ver hint">Version 2026-12-16b</p>
+      <p class="ver hint">Version 2026-12-16c</p>
     </div>
   </header>
 
@@ -123,7 +123,7 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
         </details>
 
         <details class="box">
-          <summary>Contact information (who is disputing)</summary>
+          <summary>Contact information (the recipient)</summary>
           <label for="c_name">Name</label><input type="text" id="c_name" data-c="name" autocomplete="name">
           <label for="c_company">Company name</label><input type="text" id="c_company" data-c="company" autocomplete="organization">
           <label for="c_street">Street address</label><input type="text" id="c_street" data-c="street" autocomplete="street-address">
@@ -133,8 +133,7 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
             <div><label for="c_email">Fax # or e-mail</label><input type="text" id="c_email" data-c="email"></div>
           </div>
           <label for="c_extra">Extra line</label><input type="text" id="c_extra" data-c="extra" placeholder="Optional">
-          <p class="hint">Starts from the shipper on the invoice. A long e-mail moves to the extra line if it's free.</p>
-          <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:12px"><input type="checkbox" id="remember" checked> Remember my contact details and FedEx Account # on this computer</label>
+          <p class="hint">The recipient: the Importer on the invoice (or the Consignee if there's no importer). A long e-mail moves to the extra line if it's free.</p>
         </details>
 
         <fieldset>
@@ -179,15 +178,14 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<script src="assets.js?v=2026-12-16b"></script>
-<script src="ci-core.js?v=2026-12-16b"></script>
-<script src="dispute-core.js?v=2026-12-16b"></script>
+<script src="assets.js?v=2026-12-16c"></script>
+<script src="ci-core.js?v=2026-12-16c"></script>
+<script src="dispute-core.js?v=2026-12-16c"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id);
   const D = window.ArmodiloDispute, CI = window.ArmodiloCI;
   const TEMPLATE_URL = 'fedex-ground-dispute-form.pdf';
-  const KEY = 'armodilo-dispute-defaults-v1';
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   $('hdrLogo').src = 'data:image/png;base64,' + window.LOGO_B64;
 
@@ -195,12 +193,8 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
   const templateReady = fetch(TEMPLATE_URL, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
     .then(b => { template = new Uint8Array(b); }).catch(e => setStatus('Couldn’t load the FedEx form (' + e.message + '). Reload the page.', 'err'));
 
-  const loadSaved = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
-  function save() {
-    if (!form || !$('remember').checked) return;
-    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, form.contact, { account: form.billing.account }))); } catch (e) {}
-  }
-  $('remember').addEventListener('change', () => { if ($('remember').checked) save(); else try { localStorage.removeItem(KEY); } catch (e) {} });
+  // details saved by earlier versions of this page are no longer used
+  try { localStorage.removeItem('armodilo-dispute-defaults-v1'); } catch (e) {}
 
   // ---- reason checkboxes, two columns like the form ----
   $('reasons').innerHTML = D.REASONS.map(([k, label]) => `<label><input type="checkbox" value="${k}"> ${label}</label>`).join('');
@@ -211,7 +205,7 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
   ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', ev => { const f = ev.dataTransfer.files[0]; if (f) handle(f); });
   input.addEventListener('change', () => { if (input.files[0]) handle(input.files[0]); input.value = ''; });
-  $('startBlank').addEventListener('click', () => { srcName = ''; $('fileName').textContent = 'Blank form'; load(D.blank(loadSaved())); setStatus('Blank form ready. Fill in the fields, then download.', 'ok'); });
+  $('startBlank').addEventListener('click', () => { srcName = ''; $('fileName').textContent = 'Blank form'; load(D.blank()); setStatus('Blank form ready. Fill in the fields, then download.', 'ok'); });
 
   async function handle(file) {
     srcName = file.name; $('fileName').textContent = file.name;
@@ -221,7 +215,7 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
       const buf = new Uint8Array(await file.arrayBuffer());
       const lines = D.prepareLines(isTxt ? CI.extractTextLines(new TextDecoder('utf-8').decode(buf)) : await CI.extractLines(pdfjsLib, buf));
       const parsed = CI.parse(lines);
-      load(D.fromInvoice(parsed, lines, file.name, CI, loadSaved()));
+      load(D.fromInvoice(parsed, lines, file.name, CI));
       setStatus('Invoice read. Check the form, then download.', 'ok');
     } catch (e) {
       setStatus(e.message || 'Could not read that file.', 'err');
@@ -249,8 +243,8 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
   }
 
   // ---- edits ----
-  document.querySelectorAll('[data-c]').forEach(i => i.addEventListener('input', () => { form.contact[i.dataset.c] = i.value; save(); update(); }));
-  document.querySelectorAll('[data-b]').forEach(i => i.addEventListener('input', () => { form.billing[i.dataset.b] = i.value; if (i.dataset.b === 'account') save(); update(); }));
+  document.querySelectorAll('[data-c]').forEach(i => i.addEventListener('input', () => { form.contact[i.dataset.c] = i.value; update(); }));
+  document.querySelectorAll('[data-b]').forEach(i => i.addEventListener('input', () => { form.billing[i.dataset.b] = i.value; update(); }));
   document.querySelectorAll('#rel input').forEach(r => r.addEventListener('change', () => { form.relationship = r.value; update(); }));
   $('reasons').addEventListener('change', () => {
     form.reasons = [...document.querySelectorAll('#reasons input:checked')].map(c => c.value);
