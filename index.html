@@ -6,7 +6,7 @@
 <title>Armodilo FedEx Dispute Form Builder</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
 <style>
 :root{
   --paper:#f2f3f1; --surface:#ffffff; --ink:#1d2124; --muted:#5f6569; --steel:#a4abaf; --line:#d7dbdc;
@@ -75,6 +75,18 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
 .sheet{background:#fff;box-shadow:0 1px 0 #c9cdcf,0 8px 24px -14px rgba(0,0,0,.35);margin:0 auto;max-width:760px}
 .sheet canvas{display:block;width:100%;height:auto}
 .spacer{height:0}
+.sigbox{height:64px;border:1px solid var(--line);border-radius:4px;background:#fff;display:flex;align-items:center;justify-content:center;margin-top:22px;color:#6b7378;font-size:.86rem}
+.sigbox img{max-height:52px;max-width:90%}
+.sigbox + .row{margin-top:6px;gap:14px}
+dialog{border:0;border-radius:6px;padding:20px;width:min(520px,calc(100vw - 32px));background:var(--surface);color:var(--ink);box-shadow:0 18px 50px -12px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin:0 0 12px;font-size:1.1rem}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{width:auto;flex:1;padding:8px 10px;background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.tabs button[aria-selected=true]{background:var(--signal);color:var(--signal-ink);border-color:var(--signal)}
+#pad{display:block;width:100%;height:160px;background:#fff;border:1px solid var(--line);border-radius:4px;touch-action:none;cursor:crosshair}
+.typedPreview{height:80px;margin-top:10px;background:#fff;color:#111;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;justify-content:center;font:600 40px "Dancing Script",cursive;overflow:hidden;white-space:nowrap}
+.dlgbtns button{margin-top:8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -85,7 +97,7 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
     <div>
       <h1>FedEx dispute form builder</h1>
       <p>Fill in FedEx Ground's Clearance Charges Dispute Notification Form from a FedEx commercial invoice.</p>
-      <p class="ver hint">Version 2026-12-16e</p>
+      <p class="ver hint">Version 2026-12-16f</p>
     </div>
   </header>
 
@@ -154,9 +166,13 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
         <fieldset>
           <legend>Signature</legend>
           <div class="fields">
-            <div><label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:30px"><input type="checkbox" id="sign" checked> Add the shipping signature</label></div>
+            <div>
+              <div class="sigbox" id="sigBox"><img id="sigImg" alt="Your signature" hidden><span id="sigNone">Not signed yet</span></div>
+              <div class="row"><button type="button" class="linkbtn" id="signBtn">Sign</button><button type="button" class="linkbtn" id="unsignBtn" hidden>Remove signature</button></div>
+            </div>
             <div><label for="date">Date</label><input type="text" id="date"></div>
           </div>
+          <p class="hint">You'll be asked to sign when you download. Draw or type a signature, or unlock Armodilo's saved one with its password.</p>
         </fieldset>
         <div id="warn"></div>
       </section>
@@ -176,11 +192,39 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
   </div>
 </div>
 
+<dialog id="signDlg" aria-labelledby="signTitle">
+  <h2 id="signTitle">Sign the dispute form</h2>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="draw">Draw</button>
+    <button type="button" role="tab" data-tab="type">Type</button>
+    <button type="button" role="tab" data-tab="saved">Saved signature</button>
+  </div>
+  <div data-panel="draw">
+    <canvas id="pad" aria-label="Signature pad: draw your signature"></canvas>
+    <div class="row"><span class="hint">Sign with your mouse, finger or pen.</span><button type="button" class="linkbtn" id="padClear">Clear</button></div>
+  </div>
+  <div data-panel="type" hidden>
+    <label for="typed">Type your full name</label><input type="text" id="typed" autocomplete="name">
+    <div class="typedPreview" id="typedPreview" aria-hidden="true"></div>
+  </div>
+  <div data-panel="saved" hidden>
+    <label for="sigPass">Password</label><input type="password" id="sigPass" autocomplete="off">
+    <p class="hint">Unlocks Armodilo's saved shipping signature.</p>
+  </div>
+  <p class="status" id="signStatus" role="status" aria-live="polite"></p>
+  <div class="dlgbtns">
+    <button type="button" id="signUse">Use this signature</button>
+    <button type="button" class="outline" id="signSkip" hidden>Download without a signature</button>
+    <button type="button" class="outline" id="signCancel">Cancel</button>
+  </div>
+</dialog>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<script src="assets.js?v=2026-12-16e"></script>
-<script src="ci-core.js?v=2026-12-16e"></script>
-<script src="dispute-core.js?v=2026-12-16e"></script>
+<script src="assets.js?v=2026-12-16f"></script>
+<script src="sig-locked.js?v=2026-12-16f"></script>
+<script src="ci-core.js?v=2026-12-16f"></script>
+<script src="dispute-core.js?v=2026-12-16f"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id);
@@ -230,7 +274,6 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
     document.querySelectorAll('#rel input').forEach(r => { r.checked = r.value === f.relationship; });
     document.querySelectorAll('#reasons input').forEach(c => { c.checked = f.reasons.includes(c.value); });
     ['other', 'date'].forEach(k => { $(k).value = f[k] || ''; });
-    $('sign').checked = f.sign;
     $('editor').hidden = $('dlBox').hidden = false;
     $('otherBox').hidden = !f.reasons.includes('other');
     showFacts(); update();
@@ -251,7 +294,94 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
     $('otherBox').hidden = !form.reasons.includes('other'); update();
   });
   ['other', 'date'].forEach(k => $(k).addEventListener('input', () => { form[k] = $(k).value; update(); }));
-  $('sign').addEventListener('change', () => { form.sign = $('sign').checked; update(); });
+  // ---- signing: draw, type, or unlock the saved signature. Kept only in this page, never saved. ----
+  let sig = null, tab = 'draw', afterSign = false, inked = false;
+  const dlg = $('signDlg'), pad = $('pad'), pctx = pad.getContext('2d');
+  const INK = '#10172e', SCRIPT = '600 96px "Dancing Script", cursive';
+  function showSig() {
+    $('sigImg').hidden = !sig; $('sigNone').hidden = !!sig; $('unsignBtn').hidden = !sig;
+    if (sig) $('sigImg').src = 'data:image/png;base64,' + sig;
+    $('signBtn').textContent = sig ? 'Change signature' : 'Sign';
+  }
+  function setTab(t) {
+    tab = t;
+    document.querySelectorAll('#signDlg [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+    document.querySelectorAll('#signDlg [data-panel]').forEach(p => { p.hidden = p.dataset.panel !== t; });
+    $('signStatus').textContent = ''; $('signStatus').className = 'status';
+    if (t === 'draw') sizePad();
+    ({ type: $('typed'), saved: $('sigPass') })[t]?.focus();
+  }
+  function openSign(forDownload) {
+    afterSign = forDownload; $('signSkip').hidden = !forDownload; $('sigPass').value = '';
+    dlg.showModal(); setTab(tab);
+  }
+  function sizePad() {
+    const r = window.devicePixelRatio || 1, w = pad.clientWidth, h = pad.clientHeight;
+    if (pad.width === Math.round(w * r) && pad.height === Math.round(h * r)) return;
+    pad.width = Math.round(w * r); pad.height = Math.round(h * r); inked = false;
+  }
+  // drawing on the pad
+  let last = null;
+  const at = e => { const b = pad.getBoundingClientRect(), r = pad.width / b.width; return [(e.clientX - b.left) * r, (e.clientY - b.top) * r]; };
+  pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); last = at(e); });
+  pad.addEventListener('pointermove', e => {
+    if (!last) return;
+    const p = at(e);
+    pctx.strokeStyle = INK; pctx.lineWidth = 2.6 * (window.devicePixelRatio || 1); pctx.lineCap = pctx.lineJoin = 'round';
+    pctx.beginPath(); pctx.moveTo(...last); pctx.lineTo(...p); pctx.stroke(); last = p; inked = true;
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => pad.addEventListener(ev, () => { last = null; }));
+  $('padClear').addEventListener('click', () => { pctx.clearRect(0, 0, pad.width, pad.height); inked = false; });
+  $('typed').addEventListener('input', () => { $('typedPreview').textContent = $('typed').value; });
+  document.querySelectorAll('#signDlg [role=tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+
+  // crop a canvas to its ink, as a PNG (base64, no prefix)
+  function trimmed(c) {
+    const { width: w, height: h } = c, px = c.getContext('2d').getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return null;
+    const m = 4, o = document.createElement('canvas');
+    o.width = x1 - x0 + 1 + 2 * m; o.height = y1 - y0 + 1 + 2 * m;
+    o.getContext('2d').drawImage(c, x0 - m, y0 - m, o.width, o.height, 0, 0, o.width, o.height);
+    return o.toDataURL('image/png').split(',')[1];
+  }
+  async function typedSig(name) {
+    await document.fonts.load(SCRIPT).catch(() => {});
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    x.font = SCRIPT; c.width = Math.ceil(x.measureText(name).width) + 40; c.height = 150;
+    x.font = SCRIPT; x.fillStyle = INK; x.textBaseline = 'middle'; x.fillText(name, 20, 75);
+    return trimmed(c);
+  }
+  // the saved signature is encrypted (sig-locked.js); the password is the key, and isn't stored anywhere
+  async function unlockSaved(pw) {
+    const L = window.SIG_LOCKED, bin = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bin(L.salt), iterations: L.iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const png = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bin(L.iv) }, key, bin(L.data)));
+    let s = ''; png.forEach(b => { s += String.fromCharCode(b); }); return btoa(s);
+  }
+  const signMsg = (m, cls) => { $('signStatus').textContent = m; $('signStatus').className = 'status' + (cls ? ' ' + cls : ''); };
+  $('signUse').addEventListener('click', async () => {
+    let s = null;
+    if (tab === 'draw') { s = inked ? trimmed(pad) : null; if (!s) return signMsg('Draw your signature in the box first.', 'err'); }
+    else if (tab === 'type') { const n = $('typed').value.trim(); if (!n) return signMsg('Type your name first.', 'err'); s = await typedSig(n); }
+    else {
+      const pw = $('sigPass').value; if (!pw) return signMsg('Enter the password.', 'err');
+      $('signUse').disabled = true; signMsg('Checking…');
+      try { s = await unlockSaved(pw); } catch (e) { s = null; }
+      $('signUse').disabled = false; $('sigPass').value = '';
+      if (!s) return signMsg('That password isn’t right.', 'err');
+    }
+    sig = s; showSig(); dlg.close(); update();
+    if (afterSign) download();
+  });
+  $('signCancel').addEventListener('click', () => dlg.close());
+  $('signSkip').addEventListener('click', () => { dlg.close(); download(); });
+  $('sigPass').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('signUse').click(); } });
+  $('signBtn').addEventListener('click', () => openSign(false));
+  $('unsignBtn').addEventListener('click', () => { sig = null; showSig(); update(); });
+  showSig();
 
   // ---- preview: the real output PDF, drawn by pdf.js ----
   let timer = null, busy = false, again = false, lastOverflow = [];
@@ -262,7 +392,7 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
     busy = true;
     try {
       await templateReady; if (!template) return;
-      const out = await D.fillPdf(PDFLib, template.slice(), form, window.SIG_B64);
+      const out = await D.fillPdf(PDFLib, template.slice(), form, sig);
       lastOverflow = out.overflow; showWarnings();
       const doc = await pdfjsLib.getDocument({ data: out.bytes, isEvalSupported: false }).promise;
       const page = await doc.getPage(1), c = $('canvas');
@@ -298,12 +428,14 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
-  $('dl').addEventListener('click', async () => {
+  // the download button asks for a signature first if there isn't one
+  $('dl').addEventListener('click', () => { if (!form) return; if (sig) download(); else openSign(true); });
+  async function download() {
     if (!form) return;
     $('dl').disabled = true; setStatus('Building the PDF…');
     try {
       await templateReady; if (!template) throw new Error('The FedEx form did not load. Reload the page.');
-      const out = await D.fillPdf(PDFLib, template.slice(), form, window.SIG_B64);
+      const out = await D.fillPdf(PDFLib, template.slice(), form, sig);
       const company = (form.billing.company || 'Customer').replace(/[\\/:*?"<>|]/g, '').trim();
       const filename = `${(form.billing.tracking || 'Dispute').trim()} - ${company} FedEx Dispute.pdf`;
       await saveBlob(new Blob([out.bytes], { type: 'application/pdf' }), filename);
@@ -312,7 +444,7 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
       const code = e && e.code;
       setStatus(code === 'declined' ? 'Download cancelled.' : (code ? 'Download is not available here (' + code + ').' : (e.message || 'Something went wrong.')), code === 'declined' ? '' : 'err');
     } finally { $('dl').disabled = false; }
-  });
+  }
 })();
 </script>
 </body>

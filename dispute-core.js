@@ -113,7 +113,7 @@
       relationship: DEFAULTS.relationship,
       reasons: DEFAULTS.reasons.slice(), other: '',
       invoice_hs: [...new Set(items.map(it => it.hs).filter(Boolean))], all_tracking: d.tracking || [], items,
-      sign: true, date: today()
+      date: today()
     };
   }
   function blank() {
@@ -215,10 +215,12 @@
     }
 
     // 4. signature and date
-    if (f.sign && sigB64) {
+    // sigB64: the PNG the user chose in the signing prompt (drawn, typed or the unlocked saved one)
+    if (sigB64) {
       const img = await doc.embedPng(Uint8Array.from(atob(sigB64), c => c.charCodeAt(0)));
-      // multiply: the image's white background doesn't hide the box line it overlaps
-      const h = 26, w = img.width * h / img.height;
+      // fit on the signature line (x 84 to ~244, at most 26 pt tall); multiply so a white
+      // background doesn't hide the box line it overlaps
+      const k = Math.min(26 / img.height, 160 / img.width), w = img.width * k, h = img.height * k;
       page.drawImage(img, { x: 84, y: 199.5, width: w, height: h, blendMode: PDFLib.BlendMode.Multiply });
     }
     text(f.date, 268, 206.3);
