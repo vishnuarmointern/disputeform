@@ -32,6 +32,7 @@
     ['declared', 'Declared Value Error', LEFT, 431.4], ['gsp', 'GSP Eligible', LEFT, 419.9], ['mpf', 'MPF (Merchandise Processing Fee)', LEFT, 408.4],
     ['nafta', 'NAFTA', RIGHT, 477.4], ['antiques', 'Antiques/Artwork', RIGHT, 465.9], ['samples', 'Samples', RIGHT, 454.4],
     ['vat', 'VAT (Value Added Tax)', RIGHT, 442.9], ['warranty', 'Warranty / Repair / Return Shipment', RIGHT, 431.4], ['other', 'Other', RIGHT, 419.9]];
+  const SIG_AREA = { x: 82, w: 140, h: 24, cy: 207 };   // where a signature may go (see fillPdf)
   const INK = [0.05, 0.16, 0.72];   // blue, like the filled-in text on FedEx's sample form
 
   // ---------- reading the invoice ----------
@@ -218,10 +219,13 @@
     // sigB64: the PNG the user chose in the signing prompt (drawn, typed or the unlocked saved one)
     if (sigB64) {
       const img = await doc.embedPng(Uint8Array.from(atob(sigB64), c => c.charCodeAt(0)));
-      // fit on the signature line (x 84 to ~244, at most 26 pt tall); multiply so a white
-      // background doesn't hide the box line it overlaps
-      const k = Math.min(26 / img.height, 160 / img.width), w = img.width * k, h = img.height * k;
-      page.drawImage(img, { x: 84, y: 199.5, width: w, height: h, blendMode: PDFLib.BlendMode.Multiply });
+      // measured on FedEx's form: the signature underline runs x 78.8-223.5 at y 203.4, "Date" starts
+      // at x 234.8, the explanation box's bottom line is at y ~220.5 and the next box's top at ~190.
+      // So any signature, whatever its shape, is scaled into x 82-222 and y 195-219 (centred at
+      // y 207, just above the line) and can't touch the boxes above or below.
+      const S = SIG_AREA, k = Math.min(S.h / img.height, S.w / img.width, 1), w = img.width * k, h = img.height * k;
+      // multiply so a white background doesn't hide the line it overlaps
+      page.drawImage(img, { x: S.x, y: S.cy - h / 2, width: w, height: h, blendMode: PDFLib.BlendMode.Multiply });
     }
     text(f.date, 268, 206.3);
 
