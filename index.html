@@ -85,7 +85,7 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
     <div>
       <h1>FedEx dispute form builder</h1>
       <p>Fill in FedEx Ground's Clearance Charges Dispute Notification Form from a FedEx commercial invoice.</p>
-      <p class="ver hint">Version 2026-12-16a</p>
+      <p class="ver hint">Version 2026-12-16b</p>
     </div>
   </header>
 
@@ -152,21 +152,6 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
           <div id="otherBox" hidden><label for="other">Other: describe</label><input type="text" id="other"></div>
         </fieldset>
 
-        <details class="box" open>
-          <summary>Explanation of dispute</summary>
-          <label for="products">Products being disputed</label><input type="text" id="products">
-          <div class="fields">
-            <div><label for="disputed_hs">HS code FedEx used</label><input type="text" id="disputed_hs"></div>
-            <div><label for="correct_hs">HS code it should be</label><input type="text" id="correct_hs"></div>
-          </div>
-          <label for="why">Why the correct code applies</label><textarea id="why" rows="2"></textarea>
-          <div class="row"><label for="wrong">What is wrong with the entry?</label><button type="button" class="linkbtn" data-reset="wrong" hidden>Rebuild from the fields above</button></div>
-          <textarea id="wrong" rows="2"></textarea>
-          <div class="row"><label for="should">What information should the entry reflect?</label><button type="button" class="linkbtn" data-reset="should" hidden>Rebuild from the fields above</button></div>
-          <textarea id="should" rows="3"></textarea>
-          <p class="hint">These two follow the fields above until you type in them.</p>
-        </details>
-
         <fieldset>
           <legend>Signature</legend>
           <div class="fields">
@@ -194,9 +179,9 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<script src="assets.js?v=2026-12-16a"></script>
-<script src="ci-core.js?v=2026-12-16a"></script>
-<script src="dispute-core.js?v=2026-12-16a"></script>
+<script src="assets.js?v=2026-12-16b"></script>
+<script src="ci-core.js?v=2026-12-16b"></script>
+<script src="dispute-core.js?v=2026-12-16b"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id);
@@ -234,7 +219,7 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
     try {
       const isTxt = /\.txt$/i.test(file.name) || file.type === 'text/plain';
       const buf = new Uint8Array(await file.arrayBuffer());
-      const lines = isTxt ? CI.extractTextLines(new TextDecoder('utf-8').decode(buf)) : await CI.extractLines(pdfjsLib, buf);
+      const lines = D.prepareLines(isTxt ? CI.extractTextLines(new TextDecoder('utf-8').decode(buf)) : await CI.extractLines(pdfjsLib, buf));
       const parsed = CI.parse(lines);
       load(D.fromInvoice(parsed, lines, file.name, CI, loadSaved()));
       setStatus('Invoice read. Check the form, then download.', 'ok');
@@ -250,11 +235,10 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
     document.querySelectorAll('[data-b]').forEach(i => { i.value = f.billing[i.dataset.b] || ''; });
     document.querySelectorAll('#rel input').forEach(r => { r.checked = r.value === f.relationship; });
     document.querySelectorAll('#reasons input').forEach(c => { c.checked = f.reasons.includes(c.value); });
-    ['products', 'disputed_hs', 'correct_hs', 'why', 'other', 'date'].forEach(k => { $(k).value = f[k] || ''; });
+    ['other', 'date'].forEach(k => { $(k).value = f[k] || ''; });
     $('sign').checked = f.sign;
     $('editor').hidden = $('dlBox').hidden = false;
     $('otherBox').hidden = !f.reasons.includes('other');
-    syncExplanation();
     showFacts(); update();
   }
   function showFacts() {
@@ -272,24 +256,8 @@ button.linkbtn{width:auto;background:none;color:var(--signal);padding:0;font-siz
     form.reasons = [...document.querySelectorAll('#reasons input:checked')].map(c => c.value);
     $('otherBox').hidden = !form.reasons.includes('other'); update();
   });
-  ['products', 'disputed_hs', 'correct_hs', 'why'].forEach(k => $(k).addEventListener('input', () => { form[k] = $(k).value; syncExplanation(); update(); }));
   ['other', 'date'].forEach(k => $(k).addEventListener('input', () => { form[k] = $(k).value; update(); }));
   $('sign').addEventListener('change', () => { form.sign = $('sign').checked; update(); });
-  ['wrong', 'should'].forEach(k => $(k).addEventListener('input', () => {
-    form[k] = $(k).value; form[k + '_edited'] = true;
-    document.querySelector(`[data-reset="${k}"]`).hidden = false; update();
-  }));
-  document.querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', () => {
-    form[b.dataset.reset + '_edited'] = false; b.hidden = true; syncExplanation(); update();
-  }));
-  // the two sentences follow the structured fields until someone types in them
-  function syncExplanation() {
-    const ex = D.explain(form);
-    ['wrong', 'should'].forEach(k => {
-      if (!form[k + '_edited']) { form[k] = ex[k]; $(k).value = ex[k]; }
-      document.querySelector(`[data-reset="${k}"]`).hidden = !form[k + '_edited'];
-    });
-  }
 
   // ---- preview: the real output PDF, drawn by pdf.js ----
   let timer = null, busy = false, again = false, lastOverflow = [];
