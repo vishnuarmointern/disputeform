@@ -422,14 +422,17 @@
     if (o.auto) ppr += '<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>';
     else if (o.line) ppr += `<w:spacing w:before="0" w:after="0" w:line="${tw(o.line)}" w:lineRule="exact"/>`;
     if (o.center !== undefined) ppr += '<w:jc w:val="center"/>';
+    // a tiny font on an empty paragraph's mark: Google Docs won't make a line shorter than its font
+    if (o.mark) ppr += `<w:rPr><w:sz w:val="${o.mark * 2}"/><w:szCs w:val="${o.mark * 2}"/></w:rPr>`;
     return `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ''}${body}</w:p>`;
   }
 
   // page estimates for the Word file (the PDF counts exactly). Heights in points, measured on real output.
   const P1_CAP = 750, P2_CAP = 742;
+  const HR = 7, HALF = 6.75;   // separator line and half-gap heights (Word file and PDF)
   function p1Pages(d) {
     const n = (d.notes || []).length, k = d.items.length;
-    const h = 722 + 78 * (k - 1) + 27 * n - (n ? 13.5 : 0);
+    const h = 637 + 70.5 * (k - 1) + 23.7 * n;
     return Math.max(1, Math.ceil(h / P1_CAP));
   }
   function metalHeight(d, cfg) {
@@ -458,7 +461,9 @@
     const P = [];
     const P1 = p1Pages(d), NP = totalPages(d, cfg);   // page labels like the original: "Page 1 of 2"
     const blank = () => P.push(para());
-    const hr = (k = 'dashed') => { P.push(para([], { rule: k, line: 7 })); P.push(para([], { line: 6.5 })); };
+    const half = () => P.push(para([], { line: HALF, mark: 2 }));   // a half-height gap
+    // separators: one short paragraph with a solid line under it (was a dashed line plus an empty line)
+    const hr = () => P.push(para([], { rule: 'single', line: HR, mark: 2 }));
     const cn = d.consignee, im = d.importer;
 
     P.push(para([], { center: '', auto: true, raw: pic('rLogo', 161, 36.7, 'Armodilo logo') }));
@@ -486,7 +491,7 @@
     for (let k = 0; k < Math.max(bl.length, ir.length); k++) {
       const s = []; if (k < bl.length) s.push([L, bl[k]]); if (k < ir.length) s.push([266.4, ir[k]]); P.push(para(s));
     }
-    blank();
+    half();
     const impId = im.id || cn.id || 'n/a';                                          // FedEx consignee ID moves here
     P.push(para([], { center: [`ID/EIN: ${impId}`, email, im.phone || cn.phone].filter(Boolean).join('  '), b: true, sz: 11, line: 15.4 }));
     hr();
@@ -503,18 +508,18 @@
     for (const [lab, val] of [['Terms of Sale:', d.terms], ['Freight:', d.freight], ['Insurance:', d.insurance], ['Others:', d.others]])
       P.push(para([[410, lab, 'right'], [AMT_R, val, 'right']]));
     P.push(para([[410, 'Total Invoice Value:', 'right'], [AMT_R, d.currency === 'USD' ? `US$${d.total_invoice}` : d.total_invoice, 'right']]));
-    if (!(d.notes || []).length) blank();
+    half();
     P.push(para([[L, 'Comments:']]));
     commentsFor(d, cfg).forEach(c => P.push(para([[L, c]])));
     if (d.tracking.length) P.push(para([[L, 'Tracking Numbers:'], [108, d.tracking.join(', ')]]));
-    blank();
+    half();
     P.push(para([[L, 'I declare all information in this invoice to be true and correct.']]));
     // Signature line: "Signature of shipper:" [signature] "SHIPPING@ARMODILO.COM" [tab] date
     P.push(para([], {
       auto: true, tabs: [`<w:tab w:val="left" w:pos="${tw(348 - L)}"/>`],
       raw: run('Signature of shipper: ') + pic('rSig', SIG.w, SIG.h, 'Signature') + run(' SHIPPING@ARMODILO.COM') + TAB + run(d.sig_date)
     }));
-    blank(); hr('single'); blank(); P.push(para([[L, `Page ${P1} of ${NP}`]]));
+    hr(); P.push(para([[L, `Page ${P1} of ${NP}`]]));
 
     // page 2
     P.push(para([], { center: HD.p2, b: true, sz: 12, color: HD.black ? '000000' : RED, line: 16.8, pageBreak: true }));
@@ -550,7 +555,7 @@
     const bodyXml = buildBody(withTotals(d), cfg, aci, email);
     const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
       `<w:document xmlns:w="${W}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">` +
-      `<w:body>${bodyXml}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="320" w:right="288" w:bottom="400" w:left="288" w:header="0" w:footer="200" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+      `<w:body>${bodyXml}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="320" w:right="288" w:bottom="300" w:left="288" w:header="0" w:footer="200" w:gutter="0"/></w:sectPr></w:body></w:document>`;
     const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr>` +
       `<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:rPrDefault>` +
       `<w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="270" w:lineRule="exact"/></w:pPr></w:pPrDefault></w:docDefaults>` +
@@ -590,7 +595,7 @@
     };
     const tc = (top, s, o = {}) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(o.sz || 12); doc.setTextColor(...(o.color || BLACK)); doc.text(String(s), W / 2, top + (o.sz || 12) * 0.905, { align: 'center' }); };
     const width = (s, b, sz = 10) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(sz); return doc.getTextWidth(s); };
-    const rule = (top, solid) => { doc.setDrawColor(0); doc.setLineWidth(0.6); doc.setLineDashPattern(solid ? [] : [3, 2], 0); doc.line(L, top + 6, W - L, top + 6); doc.setLineDashPattern([], 0); };
+    const rule = top => { doc.setDrawColor(0); doc.setLineWidth(0.6); doc.line(L, top + 3, W - L, top + 3); };   // solid separator, HR tall
     const room = h => { if (y + h > BOTTOM) { doc.addPage(); y = 30; } };   // start a new page if this block won't fit
 
     doc.addImage('data:image/png;base64,' + logoB64, 'PNG', 225, 16, 161, 36.6);
@@ -601,45 +606,48 @@
     y += LH; t(122.4, y, d.purpose); t(300.7, y, d.currency); t(355.1, y, d.ult_dest); if (awb) t(AWB_X, y, awb);
     y += LH; t(L, y, 'Export Dt'); t(81.1, y, 'C.I. References'); t(275.5, y, 'Pkgs'); t(333.8, y, 'Bill T/C');
     y += LH; t(L, y, d.export_date); t(86.6, y, d.ci_ref); t(222.8, y, d.pkg_type); t(291.1, y, d.pkgs); t(332.8, y, d.bill_tc);
-    y += LH; rule(y); y += LH;
+    y += LH; rule(y); y += HR;
     const cn = d.consignee, im = d.importer;
     t(L, y, 'Shipper:'); t(302.4, y, 'Consignee:');
     const left = cfg.shipper.lines, right = [cn.name, cn.company, ...cn.street, `${cn.city},  ${cn.state} ${cn.zip} ${cn.country}`, cn.phone];
     for (let k = 0; k < Math.max(left.length, right.length); k++) { y += LH; if (left[k]) t(L, y, left[k]); if (right[k]) t(302.4, y, right[k]); }
     y += LH; t(L, y, `ID/EIN: ${cfg.shipper.id_ein}`); t(268.1, y, 'ID/EIN:');
-    y += LH; rule(y); y += LH;
+    y += LH; rule(y); y += HR;
     t(L, y, 'Broker:'); t(266.4, y, 'Importer:');
     const bl = [...d.broker, cfg.broker_extra_line], ir = [im.name, im.company, ...im.street, `${im.city},  ${im.state} ${im.zip} ${im.country}`];
     for (let k = 0; k < Math.max(bl.length, ir.length); k++) { y += LH; if (bl[k]) t(L, y, bl[k]); if (ir[k]) t(266.4, y, ir[k]); }
-    y += LH * 2;
+    y += LH + HALF;
     tc(y, [`ID/EIN: ${im.id || cn.id || 'n/a'}`, email, im.phone || cn.phone].filter(Boolean).join('  '), { sz: 11 });
-    y += 15; rule(y); y += LH;
+    y += 15; rule(y); y += HR;
     for (const it of d.items) {
       room(LH * 5);
       t(L, y, `Part Nbr:${it.part}`); t(230.5, y, 'Marks/Nbrs:' + (it.marks ? ' ' + it.marks : '')); t(328.8, y, `C/T MFR:${it.mfr}`); t(413.7, y, 'Net Wgt:'); t(474.8, y, it.net_wgt); t(511, y, it.wgt_unit);
       y += LH; t(L, y, `HS Code: ${it.hs}`); qtySegs(it).forEach(([x, v]) => t(x, y, v)); t(307.2, y, 'Unit Value:'); t(402.6, y, `Commodity Value: ${it.commodity_value}`);
       y += LH; t(302.4, y, it.unit_value);
       y += LH; t(L, y, `Desc: ${it.desc}`);
-      y += LH; rule(y); y += LH;
+      y += LH; rule(y); y += HR;
     }
-    (d.notes || []).forEach(n => { room(LH * 2); t(L, y, n); y += LH; rule(y); y += LH; });
+    (d.notes || []).forEach(n => { room(LH * 2); t(L, y, n); y += LH; rule(y); y += HR; });
     room(LH * 8);
     t(194.9, y, 'Total Shipment'); t(297.1, y, d.total_weight); t(363.8, y, 'Total Commodity'); t(AMT_R, y, d.total_commodity, { right: true });
     y += LH; t(230.4, y, 'Weight:'); t(308.5, y, 'lbs'); t(410.2, y, 'Value:');
     for (const [lab, val] of [['Terms of Sale:', d.terms], ['Freight:', d.freight], ['Insurance:', d.insurance], ['Others:', d.others]]) { y += LH; t(410, y, lab, { right: true }); t(AMT_R, y, val, { right: true }); }
     y += LH; t(410, y, 'Total Invoice Value:', { right: true }); t(AMT_R, y, d.currency === 'USD' ? `US$${d.total_invoice}` : d.total_invoice, { right: true });
-    y += (d.notes || []).length ? LH : LH * 2; room(LH * (commentsFor(d, cfg).length + 7) + 17);
+    // comments, declaration, signature, closing line and page label stay together; like the closing
+    // line, they may run down to 780 (the page is 792) rather than spill onto a page of their own
+    const tail = LH * (1 + commentsFor(d, cfg).length + (d.tracking.length ? 1 : 0)) + (LH + HALF) + (LH + 17) + LH + HR + LH;
+    y += LH + HALF; if (y + tail > 780) { doc.addPage(); y = 30; }
     t(L, y, 'Comments:');
     commentsFor(d, cfg).forEach(c => { y += LH; t(L, y, c); });
     if (d.tracking.length) { y += LH; t(L, y, 'Tracking Numbers:'); t(108, y, d.tracking.join(', ')); }
-    y += LH * 2; t(L, y, 'I declare all information in this invoice to be true and correct.');
+    y += LH + HALF; t(L, y, 'I declare all information in this invoice to be true and correct.');
     y += LH + 17;
     const lab = 'Signature of shipper: ', lw = width(lab);
     t(L, y, lab);
     doc.addImage('data:image/png;base64,' + sigB64, 'PNG', L + lw, y + 9 - SIG.h + 6, SIG.w, SIG.h);
     t(L + lw + SIG.w + 3, y, 'SHIPPING@ARMODILO.COM'); t(348, y, d.sig_date);
-    y += LH * 2; if (y + LH * 3 > 780) { doc.addPage(); y = 30; } rule(y, true);   // closing rule + page label may sit a little lower
-    const p1LabelY = y + LH * 2, p1Page = doc.getNumberOfPages();
+    y += LH; if (y + HR + LH > 780) { doc.addPage(); y = 30; } rule(y);   // closing rule + page label may sit a little lower
+    const p1LabelY = y + HR, p1Page = doc.getNumberOfPages();
 
     // metal content always starts on a new page
     doc.addPage(); const metalPage = doc.getNumberOfPages();
