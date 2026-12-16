@@ -18,7 +18,8 @@
     ['name', 'Name', 638.4], ['company', 'Company Name', 626.9], ['street', 'Street Address', 615.4],
     ['city', 'City, State, Zip', 603.9], ['phone', 'Phone #', 592.4], ['email', 'Fax # or E-mail Address', 580.9],
     ['extra', '', 569.4]];
-  const CONTACT_END = 202;   // right end of the left-hand underlines
+  const CONTACT_END = 214;   // values may run a little past the underlines (which end near 202); billing starts at 266
+  const VALUE_SIZE = 9, MIN_SIZE = 7;   // filled-in values: one size per column, never below MIN_SIZE unless it can't fit
   const BILLING = [
     ['company', 'Company Name…: ', 638.4], ['account', 'FedEx Account #..: ', 626.9], ['invoice', 'FedEx Invoice #...: ', 615.4],
     ['shipment', 'Shipment Number: ', 603.9], ['tracking', 'Tracking ID #........: ', 592.4], ['ship_date', 'Ship Date………..: ', 580.9],
@@ -178,20 +179,31 @@
     page.drawText('__Classification (Harmonized Tariff Code)', { x: LEFT, y: 454.4, size: SIZE, font, color: black });
 
     // 2. contact (left) and billing (right) columns
-    let extraUsed = !!clean(f.contact.extra).trim();
-    CONTACT.forEach(([k, label, y]) => {
-      const x = LEFT + font.widthOfTextAtSize(label, SIZE) + (label ? 1 : 0);
-      // a long e-mail address that would print small after its label goes on the spare line below, if it's free
-      if (k === 'email' && !extraUsed) {
-        if (field(f.contact[k], x, y, CONTACT_END, 9.5)) return;                      // fits at nearly full size
-        if (field(f.contact[k], LEFT, 569.4, CONTACT_END)) { extraUsed = true; return; }
-      }
-      if (!field(f.contact[k], x, y, CONTACT_END)) squeeze(f.contact[k], x, y, CONTACT_END, 'Contact ' + (label || 'extra line'));
-    });
-    BILLING.forEach(([k, label, y]) => {
-      const x = RIGHT + font.widthOfTextAtSize(label, SIZE) + 1;
-      if (!field(f.billing[k], x, y, BILLING_END)) squeeze(f.billing[k], x, y, BILLING_END, 'Billing ' + label.replace(/[.…:\s]+$/, ''));
-    });
+    /* Each column's values start at one shared x, a clear gap after the longest label, and are all
+       printed at one size (the largest that lets every value fit), so the block reads as an even table. */
+    const column = (rows, values, left, end, gap) => {
+      const x = left + Math.max(...rows.map(r => font.widthOfTextAtSize(r[1], SIZE))) + gap;
+      let size = VALUE_SIZE;
+      rows.forEach(([k]) => { const v = clean(values[k]).trim(); if (v) size = Math.min(size, Math.max(MIN_SIZE, fitLine(font, v, end - x, MIN_SIZE).size)); });
+      return { x, size };
+    };
+    const put = (val, x, y, end, size, name) => {
+      val = clean(val).trim(); if (!val) return;
+      if (font.widthOfTextAtSize(val, size) <= end - x) return text(val, x, y + 1.5, size);
+      squeeze(val, x, y, end, name);   // too long even at the smallest size: shrink just this one
+    };
+    const lined = CONTACT.filter(([k]) => k !== 'email' && k !== 'extra');
+    const cc = column(lined, f.contact, LEFT, CONTACT_END, 6);
+    lined.forEach(([k, label, y]) => put(f.contact[k], cc.x, y, CONTACT_END, cc.size, 'Contact ' + label));
+    // the fax/e-mail label is too long to share the column: a fax number goes after it, an e-mail
+    // address on the spare line below, lined up with the values above (after the label if that line is taken)
+    const email = clean(f.contact.email).trim(), extra = clean(f.contact.extra).trim();
+    const ex = LEFT + font.widthOfTextAtSize(CONTACT[5][1], SIZE) + 6;
+    if (email && (extra || (!email.includes('@') && font.widthOfTextAtSize(email, cc.size) <= CONTACT_END - ex))) put(email, ex, 580.9, CONTACT_END, cc.size, 'Contact e-mail');
+    else if (email) put(email, cc.x, 569.4, CONTACT_END, cc.size, 'Contact e-mail');
+    if (extra) put(extra, cc.x, 569.4, CONTACT_END, cc.size, 'Contact extra line');
+    const bcol = column(BILLING, f.billing, RIGHT, BILLING_END, 3);
+    BILLING.forEach(([k, label, y]) => put(f.billing[k], bcol.x, y, BILLING_END, bcol.size, 'Billing ' + label.replace(/[.…:\s]+$/, '')));
 
     // 3. ticks: a bold X centred on the underscores
     const u = font.widthOfTextAtSize('_', SIZE), xw = bold.widthOfTextAtSize('X', SIZE);
